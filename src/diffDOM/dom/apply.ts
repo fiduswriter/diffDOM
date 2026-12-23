@@ -206,14 +206,12 @@ export function applyDiff(
                     diff[options._const.newValue] as nodeType
                 ).nodeName.toLowerCase() === "svg" ||
                 node.parentNode.namespaceURI === "http://www.w3.org/2000/svg"
-            node.parentNode.replaceChild(
-                objToNode(
-                    diff[options._const.newValue] as nodeType,
-                    insideSvg,
-                    options,
-                ),
-                node,
+            newNode = objToNode(
+                diff[options._const.newValue] as nodeType,
+                insideSvg,
+                options,
             )
+            node.parentNode.replaceChild(newNode, node)
             break
         }
         case options._const.relocateGroup:
@@ -247,14 +245,12 @@ export function applyDiff(
             ) {
                 return false
             }
-            node.insertBefore(
-                objToNode(
-                    diff[options._const.element] as nodeType,
-                    node.namespaceURI === "http://www.w3.org/2000/svg",
-                    options,
-                ),
-                node.childNodes[c] || null,
+            newNode = objToNode(
+                diff[options._const.element] as nodeType,
+                node.namespaceURI === "http://www.w3.org/2000/svg",
+                options,
             )
+            node.insertBefore(newNode, node.childNodes[c] || null)
             break
         }
         case options._const.removeTextElement: {

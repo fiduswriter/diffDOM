@@ -153,6 +153,20 @@ dd = new diffDOM.DiffDOM({
 })
 ```
 
+For `addElement`, `addTextElement` and `replaceElement` diffs, the real
+`postDiffApply` hook also receives the newly created node as `info.newNode`,
+which can be used to attach event listeners or initialize widgets:
+
+```js
+dd = new diffDOM.DiffDOM({
+    postDiffApply: function (info) {
+        if (info.newNode) {
+            info.newNode.addEventListener("click", handleClick)
+        }
+    },
+})
+```
+
 Additionally, the _pre_ hooks allow you to shortcircuit the standard behaviour of the diff by returning `true` from this callback. This will cause the `diffApply` functions to return prematurely, skipping their standard behaviour.
 
 ```js
