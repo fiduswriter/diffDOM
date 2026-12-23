@@ -273,7 +273,7 @@ const findCommonSubsets = (
     const c2Length = c2.length
 
     const // set up the matching table
-        matches = [...new Array(c1Length + 1)].map(() => [])
+        matches: number[][] = Array.from({ length: c1Length + 1 }, () => [])
 
     const uniqueDescriptors = uniqueInBoth(c1, c2)
 
@@ -342,7 +342,7 @@ const findCommonSubsets = (
 }
 
 const makeBooleanArray = (n: number, v: boolean) =>
-    [...new Array(n)].map(() => v)
+    Array.from({ length: n }, () => v)
 
 /**
  * Generate arrays that indicate which node belongs to which subset,
@@ -417,10 +417,6 @@ export const markSubTrees = (
     const marked2 = makeBooleanArray(newChildren.length, false)
     const subsets = []
 
-    const returnIndex = function () {
-        return arguments[1]
-    }
-
     let foundAllSubsets = false
 
     while (!foundAllSubsets) {
@@ -432,7 +428,10 @@ export const markSubTrees = (
         )
         if (subset) {
             subsets.push(subset)
-            const subsetArray = [...new Array(subset.length)].map(returnIndex)
+            const subsetArray = Array.from(
+                { length: subset.length },
+                (_, item) => item,
+            )
             subsetArray.forEach((item) =>
                 markBoth(marked1, marked2, subset, item),
             )

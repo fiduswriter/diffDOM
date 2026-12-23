@@ -10,7 +10,7 @@ interface subsetType {
 interface elementNodeType {
     nodeName: string
     attributes?: { [key: string]: string }
-    childNodes?: nodeType[] // eslint-disable-line no-use-before-define
+    childNodes?: nodeType[]
     checked?: boolean
     value?: string | number
     selected?: boolean
@@ -25,7 +25,7 @@ interface textNodeType {
 type nodeType = elementNodeType | textNodeType
 
 interface elementDiffNodeType extends elementNodeType {
-    childNodes?: diffNodeType[] // eslint-disable-line no-use-before-define
+    childNodes?: diffNodeType[]
     // The following are only used during diffing.
     subsets?: subsetType[]
     subsetsAge?: number

@@ -7,4 +7,4 @@ browserTests/
 .github/
 .editorconfig
 .babelrc
-.eslintrc.js
+eslint.config.mjs

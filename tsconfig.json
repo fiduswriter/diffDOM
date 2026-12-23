@@ -1,5 +1,11 @@
 {
   "compilerOptions": {
+    "rootDir": "src",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "ES2017",
+    "useDefineForClassFields": false,
+    "strict": false,
     /* Visit https://aka.ms/tsconfig to read more about this file */
 
     /* Projects */
@@ -65,7 +71,7 @@
     // "noEmitHelpers": true,                            /* Disable generating custom helper functions like '__extends' in compiled output. */
     // "noEmitOnError": true,                            /* Disable emitting files if any type checking errors are reported. */
     // "preserveConstEnums": true,                       /* Disable erasing 'const enum' declarations in generated code. */
-    "declarationDir": "dts",                           /* Specify the output directory for generated declaration files. */
+    "declarationDir": "dist/dts",                       /* Specify the output directory for generated declaration files. */
     // "preserveValueImports": true,                     /* Preserve unused imported values in the JavaScript output that would otherwise be removed. */
 
     /* Interop Constraints */

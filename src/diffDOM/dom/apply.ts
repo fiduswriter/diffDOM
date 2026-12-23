@@ -215,7 +215,8 @@ export function applyDiff(
             break
         }
         case options._const.relocateGroup:
-            nodeArray = [...new Array(diff[options._const.groupLength])].map(
+            nodeArray = Array.from(
+                { length: diff[options._const.groupLength] as number },
                 () =>
                     node.removeChild(
                         node.childNodes[diff[options._const.from] as number],

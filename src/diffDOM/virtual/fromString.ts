@@ -206,10 +206,10 @@ export const stringToObj = (
             if (options.valueDiffing && current.node.nodeName === "OPTION") {
                 current.node.selected = Boolean(
                     current.node.attributes &&
-                        Object.prototype.hasOwnProperty.call(
-                            current.node.attributes,
-                            "selected",
-                        ),
+                    Object.prototype.hasOwnProperty.call(
+                        current.node.attributes,
+                        "selected",
+                    ),
                 )
             }
             level++
