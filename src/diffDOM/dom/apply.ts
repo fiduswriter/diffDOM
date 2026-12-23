@@ -22,6 +22,12 @@ export function applyDiff(
     diff: diffType,
     options: DiffDOMOptions, // {preDiffApply, postDiffApply, textDiff, valueDiffing, _const}
 ) {
+    if (!options.document && tree && tree.ownerDocument) {
+        options = {
+            ...options,
+            document: tree.ownerDocument,
+        }
+    }
     const action = diff[options._const.action] as string | number
     const route = diff[options._const.route] as number[]
     let node

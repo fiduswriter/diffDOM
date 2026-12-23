@@ -38,25 +38,17 @@ export class DiffFinder {
         options: DiffDOMOptions,
     ) {
         this.options = options
+        // Use strict DOM node checks (nodeType) so plain virtual DOM objects
+        // are cloned below rather than being passed to nodeToObj().
         this.t1 = (
-            typeof Element !== "undefined" &&
-            checkElementType(
-                t1Node,
-                this.options.simplifiedElementCheck,
-                "Element",
-            )
+            checkElementType(t1Node, false, "Element")
                 ? nodeToObj(t1Node as Element, this.options)
                 : typeof t1Node === "string"
                   ? stringToObj(t1Node, this.options)
                   : JSON.parse(JSON.stringify(t1Node))
         ) as elementDiffNodeType
         this.t2 = (
-            typeof Element !== "undefined" &&
-            checkElementType(
-                t2Node,
-                this.options.simplifiedElementCheck,
-                "Element",
-            )
+            checkElementType(t2Node, false, "Element")
                 ? nodeToObj(t2Node as Element, this.options)
                 : typeof t2Node === "string"
                   ? stringToObj(t2Node, this.options)
@@ -65,28 +57,20 @@ export class DiffFinder {
         this.diffcount = 0
         this.foundAll = false
         if (this.debug) {
-            this.t1Orig =
-                typeof Element !== "undefined" &&
-                checkElementType(
-                    t1Node,
-                    this.options.simplifiedElementCheck,
-                    "Element",
-                )
+            this.t1Orig = (
+                checkElementType(t1Node, false, "Element")
                     ? nodeToObj(t1Node as Element, this.options)
                     : typeof t1Node === "string"
                       ? stringToObj(t1Node, this.options)
                       : JSON.parse(JSON.stringify(t1Node))
-            this.t2Orig =
-                typeof Element !== "undefined" &&
-                checkElementType(
-                    t2Node,
-                    this.options.simplifiedElementCheck,
-                    "Element",
-                )
+            ) as elementNodeType
+            this.t2Orig = (
+                checkElementType(t2Node, false, "Element")
                     ? nodeToObj(t2Node as Element, this.options)
                     : typeof t2Node === "string"
                       ? stringToObj(t2Node, this.options)
                       : JSON.parse(JSON.stringify(t2Node))
+            ) as elementNodeType
         }
 
         this.tracker = new DiffTracker()

@@ -24,12 +24,65 @@ export class Diff {
     }
 }
 
+const htmlNamespace = "http://www.w3.org/1999/xhtml"
+
+const htmlTagNames: { [key: string]: string } = {
+    HTMLTextAreaElement: "textarea",
+    HTMLInputElement: "input",
+    HTMLButtonElement: "button",
+    HTMLDataElement: "data",
+    HTMLLIElement: "li",
+    HTMLMeterElement: "meter",
+    HTMLOptionElement: "option",
+    HTMLProgressElement: "progress",
+    HTMLParamElement: "param",
+}
+
+const checkDomNodeType = (element, elementTypeName: string) => {
+    switch (elementTypeName) {
+        case "Element":
+            return element.nodeType === 1
+        case "Text":
+            return element.nodeType === 3
+        case "Comment":
+            return element.nodeType === 8
+        case "HTMLElement":
+            return (
+                element.nodeType === 1 && element.namespaceURI === htmlNamespace
+            )
+        default: {
+            const tagName = htmlTagNames[elementTypeName]
+            if (tagName) {
+                const localName = (
+                    element.localName ||
+                    element.nodeName ||
+                    ""
+                ).toLowerCase()
+                return (
+                    element.nodeType === 1 &&
+                    element.namespaceURI === htmlNamespace &&
+                    localName === tagName
+                )
+            }
+            return (
+                typeof element?.ownerDocument?.defaultView?.[
+                    elementTypeName
+                ] === "function" &&
+                element instanceof
+                    element.ownerDocument.defaultView[elementTypeName]
+            )
+        }
+    }
+}
+
 /**
- * Checks if an element is of a certain type using direct property checking or DOM instanceof
+ * Checks if an element is of a certain type using nodeType/namespace/tag checks
+ * for DOM nodes (which work across realms and for documents without defaultView)
+ * or property checks for virtual DOM objects.
  *
  * @param element The element to check
  * @param elementTypeNames The element type names to check against
- * @param simplifiedCheck If true, uses simplified checking based on nodeName/nodeType
+ * @param simplifiedCheck If true, allows property-based checks on virtual DOM objects
  * @returns boolean indicating if the element matches any of the specified types
  */
 export function checkElementType(
@@ -37,36 +90,34 @@ export function checkElementType(
     simplifiedCheck = false,
     ...elementTypeNames: string[]
 ) {
-    if (typeof element === "undefined" || element === null) {
+    if (typeof element !== "object" || element === null) {
         return false
     }
 
-    // Simplified check for primitive virtual DOMs without ownerDocument
+    if (typeof element.nodeType === "number") {
+        return elementTypeNames.some((elementTypeName) =>
+            checkDomNodeType(element, elementTypeName),
+        )
+    }
+
     if (simplifiedCheck) {
-        const simplifiedResult = elementTypeNames.some((elementTypeName) => {
-            // Special case for basic element types
+        return elementTypeNames.some((elementTypeName) => {
             if (elementTypeName === "Element") {
-                // Enhanced check that handles both virtual DOM objects and real DOM elements
                 return (
-                    element.nodeType === 1 ||
                     (typeof element.nodeName === "string" &&
                         element.nodeName !== "#text" &&
                         element.nodeName !== "#comment") ||
-                    // Additional check for real DOM elements that might not have nodeType
                     (element.tagName && typeof element.tagName === "string") ||
-                    // Check if it has DOM element-like properties (fallback)
                     (element.setAttribute &&
                         typeof element.setAttribute === "function")
                 )
             }
             if (elementTypeName === "Text") {
-                return element.nodeType === 3 || element.nodeName === "#text"
+                return element.nodeName === "#text"
             }
             if (elementTypeName === "Comment") {
-                return element.nodeType === 8 || element.nodeName === "#comment"
+                return element.nodeName === "#comment"
             }
-
-            // For HTML element types, check nodeName or tagName
             if (
                 elementTypeName.startsWith("HTML") &&
                 elementTypeName.endsWith("Element")
@@ -79,38 +130,9 @@ export function checkElementType(
                         element.tagName.toLowerCase() === tagName)
                 )
             }
-
             return false
         })
-
-        // If simplified check succeeds, return true
-        if (simplifiedResult) {
-            return true
-        }
-
-        // Fallback to DOM-based check if simplified check fails and element has ownerDocument
-        if (element.ownerDocument) {
-            return elementTypeNames.some(
-                (elementTypeName) =>
-                    typeof element?.ownerDocument?.defaultView?.[
-                        elementTypeName
-                    ] === "function" &&
-                    element instanceof
-                        element.ownerDocument.defaultView[elementTypeName],
-            )
-        }
-
-        return false
     }
 
-    // DOM-based check
-    return elementTypeNames.some(
-        (elementTypeName) =>
-            // We need to check if the specified type is defined
-            // because otherwise instanceof throws an exception.
-            typeof element?.ownerDocument?.defaultView?.[elementTypeName] ===
-                "function" &&
-            element instanceof
-                element.ownerDocument.defaultView[elementTypeName],
-    )
+    return false
 }

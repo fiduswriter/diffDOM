@@ -2,10 +2,8 @@ import { DiffDOMOptionsPartial, nodeType } from "../types"
 
 // from html-parse-stringify (MIT)
 
-const tagRE =
-    /<\s*\/*[a-zA-Z:_][a-zA-Z0-9:_\-.]*\s*(?:"[^"]*"['"]*|'[^']*'['"]*|[^'"/>])*\/*\s*>|<!--(?:.|\n|\r)*?-->/g
-
-const attrRE = /\s([^'"/\s><]+?)[\s/>]|([^\s=]+)=\s?("[^"]*"|'[^']*')/g
+const whitespaceRE = /\s/
+const tagNameStartRE = /[a-zA-Z:_]/
 
 function unescape(string: string) {
     return string
@@ -42,9 +40,10 @@ const parseTag = (tag: string, caseSensitive: boolean) => {
         attributes: {},
     }
     let voidElement = false
-    let type = "tag"
+    const type = "tag"
+    let attrStart = 0
 
-    let tagMatch = tag.match(/<\/?([^\s]+?)[/\s>]/)
+    const tagMatch = tag.match(/<\/?([^\s]+?)[/\s>]/)
     if (tagMatch) {
         res.nodeName =
             caseSensitive || tagMatch[1] === "svg"
@@ -66,28 +65,75 @@ const parseTag = (tag: string, caseSensitive: boolean) => {
                 voidElement,
             }
         }
+        attrStart = (tagMatch.index || 0) + tagMatch[0].length - 1
     }
 
-    let reg = new RegExp(attrRE)
-    let result = null
-    let done = false
-    while (!done) {
-        result = reg.exec(tag)
-
-        if (result === null) {
-            done = true
-        } else if (result[0].trim()) {
-            if (result[1]) {
-                let attr = result[1].trim()
-                let arr = [attr, ""]
-
-                if (attr.indexOf("=") > -1) arr = attr.split("=")
-                res.attributes[arr[0]] = arr[1]
-                reg.lastIndex--
-            } else if (result[2])
-                res.attributes[result[2]] = result[3]
-                    .trim()
-                    .substring(1, result[3].length - 1)
+    // Parse attributes with a single forward pass so long runs of spaces,
+    // quotes, or "=" characters cannot trigger regex backtracking.
+    let i = attrStart
+    const tagLength = tag.length
+    while (i < tagLength) {
+        const char = tag[i]
+        if (whitespaceRE.test(char) || char === "/" || char === ">") {
+            i++
+        } else {
+            const nameStart = i
+            while (
+                i < tagLength &&
+                !whitespaceRE.test(tag[i]) &&
+                tag[i] !== "=" &&
+                tag[i] !== "/" &&
+                tag[i] !== ">" &&
+                tag[i] !== "<" &&
+                tag[i] !== '"' &&
+                tag[i] !== "'"
+            ) {
+                i++
+            }
+            if (i === nameStart) {
+                if (char === '"' || char === "'") {
+                    const closeIndex = tag.indexOf(char, i + 1)
+                    i = closeIndex === -1 ? tagLength : closeIndex + 1
+                } else {
+                    i++
+                }
+            } else {
+                const name = tag.slice(nameStart, i)
+                while (i < tagLength && whitespaceRE.test(tag[i])) {
+                    i++
+                }
+                if (tag[i] !== "=") {
+                    res.attributes[name] = ""
+                } else {
+                    i++
+                    while (i < tagLength && whitespaceRE.test(tag[i])) {
+                        i++
+                    }
+                    const quote = tag[i]
+                    if (quote === '"' || quote === "'") {
+                        const closeIndex = tag.indexOf(quote, i + 1)
+                        if (closeIndex === -1) {
+                            break
+                        }
+                        res.attributes[name] = tag.slice(i + 1, closeIndex)
+                        i = closeIndex + 1
+                    } else {
+                        const valueStart = i
+                        while (i < tagLength) {
+                            const valueChar = tag[i]
+                            if (
+                                whitespaceRE.test(valueChar) ||
+                                valueChar === ">" ||
+                                (valueChar === "/" && tag[i + 1] === ">")
+                            ) {
+                                break
+                            }
+                            i++
+                        }
+                        res.attributes[name] = tag.slice(valueStart, i)
+                    }
+                }
+            }
         }
     }
 
@@ -121,10 +167,10 @@ export const stringToObj = (
         })
     }
 
-    html.replace(tagRE, (tag: string, index: number) => {
+    const handleTag = (tag: string, index: number) => {
         if (inComponent) {
             if (tag !== `</${current.node.nodeName}>`) {
-                return ""
+                return
             } else {
                 inComponent = false
             }
@@ -140,7 +186,7 @@ export const stringToObj = (
             // if we're at root, push new base node
             if (level < 0) {
                 result.push(comment)
-                return ""
+                return
             }
             const parent = arr[level]
             if (parent && comment.nodeName) {
@@ -149,7 +195,7 @@ export const stringToObj = (
                 }
                 parent.node.childNodes.push(comment)
             }
-            return ""
+            return
         }
 
         if (isOpen) {
@@ -224,7 +270,7 @@ export const stringToObj = (
                 // calculate correct end of the data slice in case there's
                 // no tag after the text node.
                 const end = html.indexOf("<", start)
-                let data = unescape(
+                const data = unescape(
                     html.slice(start, end === -1 ? undefined : end),
                 )
                 childNodes.push({
@@ -233,7 +279,61 @@ export const stringToObj = (
                 })
             }
         }
-        return ""
-    })
+    }
+
+    // Scan tags and comments from left to right without a backtracking regex.
+    // Each character is consumed at most once across prefix checks, quoted
+    // strings, and tag bodies, keeping parsing linear even for malformed HTML.
+    const length = html.length
+    let pos = 0
+    while (pos < length) {
+        const index = html.indexOf("<", pos)
+        if (index === -1) {
+            break
+        }
+        if (html.startsWith("<!--", index)) {
+            const commentEnd = html.indexOf("-->", index + 4)
+            if (commentEnd === -1) {
+                break
+            }
+            const tagEnd = commentEnd + 3
+            handleTag(html.slice(index, tagEnd), index)
+            pos = tagEnd
+        } else {
+            let nameIndex = index + 1
+            while (nameIndex < length && whitespaceRE.test(html[nameIndex])) {
+                nameIndex++
+            }
+            while (nameIndex < length && html[nameIndex] === "/") {
+                nameIndex++
+            }
+            if (nameIndex >= length || !tagNameStartRE.test(html[nameIndex])) {
+                // Only whitespace and slashes were skipped, so no "<" lies
+                // between index and nameIndex.
+                pos = nameIndex
+            } else {
+                let tagEnd = -1
+                let quote = ""
+                for (let i = nameIndex; i < length; i++) {
+                    const char = html[i]
+                    if (quote) {
+                        if (char === quote) {
+                            quote = ""
+                        }
+                    } else if (char === '"' || char === "'") {
+                        quote = char
+                    } else if (char === ">") {
+                        tagEnd = i + 1
+                        break
+                    }
+                }
+                if (tagEnd === -1) {
+                    break
+                }
+                handleTag(html.slice(index, tagEnd), index)
+                pos = tagEnd
+            }
+        }
+    }
     return result[0]
 }
