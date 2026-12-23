@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-import { DiffDOM } from "../dist/index"
+import { DiffDOM, stringToObj } from "../dist/index"
 
 // Add all divs to be compared here two by two
 const html = `
@@ -184,5 +184,108 @@ describe("form", () => {
 
         const diff5 = dd.diff(second, fourth)
         expect(diff5).toHaveLength(3)
+    })
+
+    describe("option selected sync (issue #141)", () => {
+        const buildSelect = (selectedAttr, selectedProp) => {
+            const select = document.createElement("select")
+            ;["2019", "2023", "2025"].forEach((value, index) => {
+                const option = document.createElement("option")
+                option.value = value
+                option.textContent = value
+                if (index === selectedAttr) {
+                    option.setAttribute("selected", "selected")
+                }
+                select.appendChild(option)
+            })
+            if (selectedProp !== selectedAttr) {
+                select.options[selectedProp].selected = true
+            }
+            return select
+        }
+
+        it("syncs option.selected when applying string diffs with selected attribute changes", () => {
+            const from =
+                '<div><select><option value="2019" selected="selected">2019</option><option value="2023">2023</option><option value="2025">2025</option></select></div>'
+            const to =
+                '<div><select><option value="2019">2019</option><option value="2023">2023</option><option value="2025" selected="selected">2025</option></select></div>'
+            const dd = new DiffDOM()
+
+            const diffs = dd.diff(from, to)
+            expect(diffs).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({ action: "modifySelected" }),
+                ]),
+            )
+
+            // A select that a user has interacted with is "dirty": changing
+            // the selected attribute alone no longer updates the selection.
+            const target = document.createElement("div")
+            target.appendChild(buildSelect(0, 0))
+            target.firstElementChild.options[1].selected = true
+            expect(target.firstElementChild.value).toBe("2023")
+
+            const select = target.firstElementChild
+            dd.apply(target, diffs)
+            expect(select.value).toBe("2025")
+            expect(Array.from(select.options).map((o) => o.selected)).toEqual([
+                false,
+                false,
+                true,
+            ])
+
+            dd.undo(target, diffs)
+            expect(select.value).toBe("2019")
+            expect(Array.from(select.options).map((o) => o.selected)).toEqual([
+                true,
+                false,
+                false,
+            ])
+        })
+
+        it("updates the visible selection when applying selected attribute changes with valueDiffing disabled", () => {
+            const wrap1 = document.createElement("div")
+            wrap1.appendChild(buildSelect(0, 0))
+            const wrap2 = document.createElement("div")
+            wrap2.appendChild(buildSelect(2, 2))
+            const sel1 = wrap1.firstElementChild
+            const sel2 = wrap2.firstElementChild
+            // Simulate a user having toggled between two options: both become
+            // dirty, so setAttribute("selected") alone no longer selects the
+            // option that carries the attribute.
+            sel1.options[2].selected = true
+            sel1.options[1].selected = true
+            expect(sel1.value).toBe("2023")
+
+            const dd = new DiffDOM({ valueDiffing: false })
+            const diffs = dd.diff(sel1, sel2)
+            expect(diffs.some((d) => d.action === "modifySelected")).toBe(false)
+
+            dd.apply(sel1, diffs)
+            expect(sel1.value).toBe("2025")
+            expect(sel1.isEqualNode(sel2)).toBe(true)
+
+            dd.undo(sel1, diffs)
+            expect(sel1.value).toBe("2019")
+        })
+
+        it("records boolean selected on OPTION nodes in stringToObj like nodeToObj", () => {
+            const html =
+                '<select><option value="a">a</option><option value="b" selected="selected">b</option></select>'
+
+            const fromString = stringToObj(html, {
+                valueDiffing: true,
+                caseSensitive: false,
+            })
+            expect(fromString.childNodes[0].selected).toBe(false)
+            expect(fromString.childNodes[1].selected).toBe(true)
+
+            const withStringDiffingOff = stringToObj(html, {
+                valueDiffing: false,
+                caseSensitive: false,
+            })
+            expect(withStringDiffingOff.childNodes[0].selected).toBeUndefined()
+            expect(withStringDiffingOff.childNodes[1].selected).toBeUndefined()
+        })
     })
 })

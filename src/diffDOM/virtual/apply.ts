@@ -49,7 +49,7 @@ function applyVirtualDiff(
     }
 
     if (options.preVirtualDiffApply(info)) {
-        return true
+        return false
     }
 
     let newNode
@@ -334,7 +334,7 @@ function applyVirtualDiff(
         newNode,
     })
 
-    return
+    return true
 }
 
 export function applyVirtual(
@@ -342,8 +342,11 @@ export function applyVirtual(
     diffs: Diff[],
     options: DiffDOMOptions,
 ) {
+    const appliedDiffs: Diff[] = []
     diffs.forEach((diff: Diff) => {
-        applyVirtualDiff(tree, diff, options)
+        if (applyVirtualDiff(tree, diff, options)) {
+            appliedDiffs.push(diff)
+        }
     })
-    return true
+    return appliedDiffs
 }

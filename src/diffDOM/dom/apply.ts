@@ -71,6 +71,16 @@ export function applyDiff(
                 diff[options._const.name] as string,
                 diff[options._const.value] as string,
             )
+            if (
+                checkElementType(
+                    node,
+                    options.simplifiedElementCheck,
+                    "HTMLOptionElement",
+                ) &&
+                diff[options._const.name] === "selected"
+            ) {
+                node.selected = true
+            }
             break
         case options._const.modifyAttribute:
             if (
@@ -97,6 +107,16 @@ export function applyDiff(
             ) {
                 node.value = diff[options._const.newValue] as string
             }
+            if (
+                checkElementType(
+                    node,
+                    options.simplifiedElementCheck,
+                    "HTMLOptionElement",
+                ) &&
+                diff[options._const.name] === "selected"
+            ) {
+                node.selected = true
+            }
             break
         case options._const.removeAttribute:
             if (
@@ -110,6 +130,16 @@ export function applyDiff(
                 return false
             }
             node.removeAttribute(diff[options._const.name] as string)
+            if (
+                checkElementType(
+                    node,
+                    options.simplifiedElementCheck,
+                    "HTMLOptionElement",
+                ) &&
+                diff[options._const.name] === "selected"
+            ) {
+                node.selected = false
+            }
             break
         case options._const.modifyTextElement:
             if (

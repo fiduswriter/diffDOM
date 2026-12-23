@@ -203,6 +203,15 @@ export const stringToObj = (
             if (current.node.nodeName === "svg") {
                 insideSvg = true
             }
+            if (options.valueDiffing && current.node.nodeName === "OPTION") {
+                current.node.selected = Boolean(
+                    current.node.attributes &&
+                        Object.prototype.hasOwnProperty.call(
+                            current.node.attributes,
+                            "selected",
+                        ),
+                )
+            }
             level++
             if (
                 !current.voidElement &&

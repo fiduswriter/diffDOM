@@ -64,4 +64,59 @@ describe("issue regressions", () => {
         dd.undo(from, diffs)
         expect(from.isEqualNode(original)).toBe(true)
     })
+
+    it("throws instead of hanging when preVirtualDiffApply skips all virtual updates (issue #135)", () => {
+        // Before the non-convergence guard, this combination made findDiffs()
+        // loop forever (synchronously freezing the event loop), because
+        // skipping the virtual updates meant t1 could never converge to t2.
+        const dd = new DiffDOM({
+            preVirtualDiffApply: () => true,
+        })
+        const from = '<div class="a"><p>one</p></div>'
+        const to = '<div class="b"><p>two</p><span>extra</span></div>'
+
+        expect(() => dd.diff(from, to)).toThrow(
+            /did not converge[\s\S]*preVirtualDiffApply/,
+        )
+    })
+
+    it("throws instead of hanging when preVirtualDiffApply keeps skipping a diff needed for convergence (issue #135)", () => {
+        // This mirrors the issue's scenario: the hook skips the virtual update
+        // on the container node, so the diff can never converge and
+        // findDiffs() used to loop forever (synchronously freezing the event
+        // loop, since diffcap is only checked when debug is true).
+        const dd = new DiffDOM({
+            preVirtualDiffApply: (info) =>
+                Boolean(
+                    info.node &&
+                        info.node.nodeName === "DIV" &&
+                        info.diff.action === "modifyAttribute",
+                ),
+        })
+        const from = '<div class="a"><p>one</p></div>'
+        const to = '<div class="b"><span>two</span></div>'
+
+        expect(() => dd.diff(from, to)).toThrow(
+            /did not converge[\s\S]*preVirtualDiffApply/,
+        )
+    })
+
+    it("lets preDiffApply skip DOM updates without affecting diffing", () => {
+        const dd = new DiffDOM({
+            preDiffApply: (info) => info.diff.action === "modifyAttribute",
+        })
+        const from = '<div class="a"><p>one</p></div>'
+        const to = '<div class="b"><p>two</p></div>'
+
+        const diffs = dd.diff(from, to)
+        expect(diffs.length).toBe(2)
+
+        const target = document.createElement("div")
+        target.className = "a"
+        target.innerHTML = "<p>one</p>"
+        dd.apply(target, diffs)
+        // The skipped attribute update is not applied, the text update is.
+        expect(target.className).toBe("a")
+        expect(target.firstElementChild.textContent).toBe("two")
+    })
 })

@@ -82,6 +82,7 @@ export class DiffFinder {
 
     findDiffs(t1: elementDiffNodeType, t2: elementDiffNodeType) {
         let diffs
+        let skippedPasses = 0
         do {
             if (this.options.debug) {
                 this.diffcount += 1
@@ -111,8 +112,20 @@ export class DiffFinder {
             }
             if (diffs.length > 0) {
                 this.foundAll = false
-                this.tracker.add(diffs)
-                applyVirtual(t1, diffs, this.options)
+                const appliedDiffs = applyVirtual(t1, diffs, this.options)
+                if (appliedDiffs.length > 0) {
+                    this.tracker.add(appliedDiffs)
+                    skippedPasses = 0
+                } else {
+                    skippedPasses++
+                    if (skippedPasses >= 3) {
+                        throw new Error(
+                            "Diff did not converge because preVirtualDiffApply skipped all virtual updates. Use filterOuterDiff to exclude nodes from diffing or preDiffApply to skip DOM updates.",
+                        )
+                    }
+                }
+            } else {
+                skippedPasses = 0
             }
         } while (diffs.length > 0)
 
